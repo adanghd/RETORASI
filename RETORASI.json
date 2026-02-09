@@ -1,0 +1,358 @@
+{
+  "name": "RETORASI",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "5a146fd0-e683-4ebf-a911-938444ed3697",
+      "name": "Telegram Trigger",
+      "webhookId": "aa3385eb-77c9-42ee-ad01-9886c3a5de5e",
+      "credentials": {
+        "telegramApi": {
+          "id": "f2sK4bRaTk8huMHD",
+          "name": "ytshort"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3-pro-preview",
+          "mode": "list",
+          "cachedResultName": "models/gemini-3-pro-preview"
+        },
+        "text": "Act as an expert Automotive Content Director. \n\nSTEP 1: ANALYZE\nAnalyze the input image to identify the vehicle's specific details: Year, Make, Model, and Body Type. Save this as the \"Base Vehicle\".\n\nSTEP 2: GENERATE STORYBOARD PROMPTS\nGenerate a JSON object containing Stable Diffusion prompts for a 11-step restoration storyline. \nKeep the \"Base Vehicle\" identity consistent (same car model), but change its condition from \"Rusty/Damaged\" in the beginning to \"Brand New/Restored\" in the end.\n\nStrictly follow this JSON format:\n{\n  \"vehicle_analysis\": \"insert detailed description of the car from image (e.g. 1990 BMW E30)\",\n  \"scene_01_rescue\": \"First person POV shot from inside a tow truck cabin, rain on windshield. A heavy tow hook is being attached to the front bumper of a rusty [insert Base Vehicle] stuck in a muddy field. Gritty realism, cinematic.\",\n  \"scene_02_transport\": \"Wide angle shot. The rusty [insert Base Vehicle] is secured on the flatbed of a moving recovery truck on a highway. Sunset lighting, motion blur.\",\n  \"scene_03_arrival\": \"View from inside a dark mechanic garage. The garage door is open. The [insert Base Vehicle] is backing into the garage from the truck. Silhouette, dust particles.\",\n  \"scene_04_garage_parked\": \"Eye-level shot. The dirty and rusty [insert Base Vehicle] is parked in the center of a messy workshop. Tools on floor. Garage neon lighting.\",\n  \"scene_05_teardown_exterior\": \"Close-up POV of mechanic hands using a wrench to unbolt the front bumper of the [insert Base Vehicle]. Sparks flying. Industrial atmosphere.\",\n  \"scene_06_engine_out\": \"Mid-shot. The hood is removed. An old greasy engine block is being lifted out of the [insert Base Vehicle] engine bay using a chain hoist. Mechanics guiding it.\",\n  \"scene_07_interior_strip\": \"View looking into the open door. The interior of the [insert Base Vehicle] is stripped. Old seats removed, dashboard disassembled. Wires hanging.\",\n  \"scene_08_new_engine\": \"Bright lighting. A brand new, shiny chrome performance engine is being lowered into the clean engine bay of the [insert Base Vehicle].\",\n  \"scene_09_new_interior\": \"Interior shot. Brand new premium leather sport seats are installed inside the [insert Base Vehicle]. Clean dashboard, new steering wheel.\",\n  \"scene_10_paint_booth\": \"Inside a white paint booth. The body of the [insert Base Vehicle] is being sprayed with glossy fresh paint by a painter in a white suit. Paint mist.\",\n  \"scene_11_final_reveal\": \"Low angle glamour shot. The fully restored [insert Base Vehicle] painted in flawless glossy color, sitting in a high-end showroom. Polished wheels, studio lighting. Masterpiece, 8k.\"\n}",
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        624,
+        0
+      ],
+      "id": "2e10550a-b06c-426a-bfb1-e596bff8863b",
+      "name": "Analyze an image",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "9l5xjQstxcDZd9Mq",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop melalui semua item yang masuk\nfor (const item of items) {\n  // Cek apakah pesan memiliki properti photo\n  if (item.json.message && item.json.message.photo) {\n    const photos = item.json.message.photo;\n    \n    // Ambil elemen TERAKHIR dari array photo (kualitas tertinggi)\n    const largestPhoto = photos[photos.length - 1];\n    \n    // Simpan file_id ke dalam output JSON agar mudah dipanggil node berikutnya\n    item.json.target_file_id = largestPhoto.file_id;\n  }\n}\n\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "c917fa4f-d6c2-4f85-9910-985baa1709d8",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json[\"message\"][\"photo\"].slice(-1)[0][\"file_id\"] }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "94629688-67c9-4b11-88a6-8b88d8a97e83",
+      "name": "Get a file",
+      "webhookId": "14850f9f-36d7-4815-b4e9-793a5a870123",
+      "credentials": {
+        "telegramApi": {
+          "id": "f2sK4bRaTk8huMHD",
+          "name": "ytshort"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop semua item yang masuk\nfor (const item of items) {\n  try {\n    // 1. Ambil teks mentah dari output AI\n    // Sesuaikan path ini jika struktur data input berbeda, tapi berdasarkan data Anda path-nya ada di sini:\n    const rawText = item.json.content.parts[0].text;\n\n    // 2. Bersihkan tanda Markdown (```json dan ```)\n    // Kita gunakan replace untuk membuang pembungkus kode\n    const cleanJson = rawText.replace(/```json\\s*|\\s*```/g, \"\").trim();\n\n    // 3. Parse teks menjadi Object JSON asli\n    const promptData = JSON.parse(cleanJson);\n\n    // 4. Masukkan data bersih ke output item\n    // Kita timpa item.json agar output node ini LANGSUNG berupa daftar prompt\n    item.json = promptData;\n\n  } catch (error) {\n    // Jaga-jaga jika AI generate format yang salah\n    item.json = { \n      error: \"Gagal parsing JSON\", \n      message: error.message \n    };\n  }\n}\n\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        0
+      ],
+      "id": "984cdac4-258f-48c4-a2d4-b2b70c4337db",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1bm7J6TOr3qJg_dWNFGWlKhZfb5DzYy57DxUWfPg5Cqc",
+          "mode": "list",
+          "cachedResultName": "DATA PROMPT RETORASI",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bm7J6TOr3qJg_dWNFGWlKhZfb5DzYy57DxUWfPg5Cqc/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bm7J6TOr3qJg_dWNFGWlKhZfb5DzYy57DxUWfPg5Cqc/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "LINK GAMBAR": "={{ $('Get a file').item.json.result.file_id }}",
+            "SCENE 1": "={{ $json.scene_01_rescue }}",
+            "ANALISIS PROMPT": "={{ $json.vehicle_analysis }}",
+            "SCENE 2": "={{ $json.scene_02_transport }}",
+            "SCENE 3": "={{ $json.scene_03_arrival }}",
+            "SCENE 4": "={{ $json.scene_04_garage_parked }}",
+            "SCENE 5": "={{ $json.scene_05_teardown_exterior }}",
+            "SCENE 6": "={{ $json.scene_06_engine_out }}",
+            "SCENE 7": "={{ $json.scene_07_interior_strip }}",
+            "SCENE 8": "={{ $json.scene_08_new_engine }}",
+            "SCENE 9": "={{ $json.scene_09_new_interior }}",
+            "SCENE 10": "={{ $json.scene_10_paint_booth }}",
+            "SCENE 11": "={{ $json.scene_11_final_reveal }}"
+          },
+          "matchingColumns": [
+            "LINK GAMBAR"
+          ],
+          "schema": [
+            {
+              "id": "LINK GAMBAR",
+              "displayName": "LINK GAMBAR",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ANALISIS PROMPT",
+              "displayName": "ANALISIS PROMPT",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "SCENE 1",
+              "displayName": "SCENE 1",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "SCENE 2",
+              "displayName": "SCENE 2",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "SCENE 3",
+              "displayName": "SCENE 3",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "SCENE 4",
+              "displayName": "SCENE 4",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "SCENE 5",
+              "displayName": "SCENE 5",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "SCENE 6",
+              "displayName": "SCENE 6",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "SCENE 7",
+              "displayName": "SCENE 7",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "SCENE 8",
+              "displayName": "SCENE 8",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "SCENE 9",
+              "displayName": "SCENE 9",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "SCENE 10",
+              "displayName": "SCENE 10",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "SCENE 11",
+              "displayName": "SCENE 11",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "c03a1013-73f9-495f-8371-e3b9589fa0c7",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "bEy8c6LISIi6NEBm",
+          "name": "Google Sheets account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Get a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a file": {
+      "main": [
+        [
+          {
+            "node": "Analyze an image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze an image": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "b90b15f8-c028-4e2e-a6b1-2833381a4e16",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "46df59c59d2f5fd243e3e404bde18de7167832bd7f4bf9256e52cdcfe6e0689c"
+  },
+  "id": "er7hIZut1qNoGP3l",
+  "tags": []
+}
